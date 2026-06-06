@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="description" content="Apple Watch Breathe mindfulness animation replica">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Breathe">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Breathe</title>
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, "SF Pro Display", "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* ───────────── Settings Toggle ───────────── */
+    .settings-toggle {
+      position: fixed;
+      top: env(safe-area-inset-top, 16px);
+      right: 16px;
+      width: 34px;
+      height: 34px;
+      padding: 5px;
+      margin-top: 16px;
+      cursor: pointer;
+      opacity: 0.12;
+      transition: opacity 0.35s ease;
+      z-index: 200;
+      background: none;
+      border: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .settings-toggle:hover,
+    .settings-toggle:focus-visible {
+      opacity: 0.55;
+      outline: none;
+    }
+
+    .settings-toggle svg {
+      width: 100%;
+      height: 100%;
+      fill: rgba(255, 255, 255, 0.9);
+    }
+
+    /* ───────────── Settings Panel ───────────── */
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 150;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .settings-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .settings-panel {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(18, 18, 22, 0.88);
+      backdrop-filter: blur(28px) saturate(1.6);
+      -webkit-backdrop-filter: blur(28px) saturate(1.6);
+      padding: 28px 28px 32px;
+      padding-top: calc(env(safe-area-inset-top, 16px) + 28px);
+      transform: translateY(-100%);
+      transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+      z-index: 160;
+      border-bottom: 1px solid rgba(100, 230, 220, 0.08);
+    }
+
+    .settings-panel.open {
+      transform: translateY(0);
+    }
+
+    .settings-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.35);
+      margin-bottom: 24px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .setting-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .setting-label {
+      font-size: 15px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.7);
+      flex-shrink: 0;
+      min-width: 70px;
+    }
+
+    .setting-control {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-left: auto;
+    }
+
+    /* ── Number Input ── */
+    .time-input {
+      width: 72px;
+      height: 38px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(100, 230, 220, 0.15);
+      border-radius: 10px;
+      color: rgba(102, 232, 220, 0.92);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+      -moz-appearance: textfield;
+    }
+
+    .time-input::-webkit-outer-spin-button,
+    .time-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .time-input:focus {
+      border-color: rgba(100, 230, 220, 0.4);
+      background: rgba(255, 255, 255, 0.09);
+      box-shadow: 0 0 12px rgba(80, 220, 215, 0.15);
+    }
+
+    .time-unit {
+      font-size: 14px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.3);
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ───────────── Scene ───────────── */
+    .scene {
+      position: relative;
+      width: clamp(220px, 60vw, 300px);
+      height: clamp(220px, 60vw, 300px);
+    }
+
+    /* ── Ambient glow ── */
+    .glow {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 70%;
+      height: 70%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(80, 224, 210, 0.18) 0%, rgba(60, 200, 200, 0.06) 50%, transparent 72%);
+      filter: blur(24px);
+      pointer-events: none;
+      transition-property: transform, opacity;
+      transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+      /* Exhaled (resting) state */
+      transform: translate(-50%, -50%) scale(0.5);
+      opacity: 0.25;
+    }
+
+    .scene.inhale .glow {
+      transform: translate(-50%, -50%) scale(2);
+      opacity: 0.9;
+    }
+
+    /* ── Flower wrapper ── */
+    .flower {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+      transition-property: transform;
+      transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+      /* Exhaled state */
+      transform: scale(0.82) rotate(0deg);
+    }
+
+    .scene.inhale .flower {
+      transform: scale(1.18) rotate(60deg);
+    }
+
+    /* ── Petals ── */
+    .petal {
+      position: absolute;
+      width: 46%;
+      height: 46%;
+      top: 50%;
+      left: 50%;
+      margin-top: -23%;
+      margin-left: -23%;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 50% 50%,
+        rgba(102, 232, 220, 0.52) 0%,
+        rgba(72, 210, 218, 0.38) 35%,
+        rgba(52, 190, 210, 0.18) 65%,
+        transparent 100%
+      );
+      box-shadow:
+        0 0 20px 4px rgba(80, 220, 215, 0.10),
+        inset 0 0 16px 2px rgba(120, 240, 230, 0.08);
+      mix-blend-mode: screen;
+      will-change: transform, opacity;
+      transition-property: transform, opacity;
+      transition-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+      /* Exhaled state */
+      transform: rotate(var(--angle)) translateY(-6%) scale(0.62);
+      opacity: 0.72;
+    }
+
+    .scene.inhale .petal {
+      transform: rotate(var(--angle)) translateY(-46%) scale(1);
+      opacity: 1;
+    }
+
+    .petal:nth-child(1) { --angle:   0deg; }
+    .petal:nth-child(2) { --angle:  60deg; }
+    .petal:nth-child(3) { --angle: 120deg; }
+    .petal:nth-child(4) { --angle: 180deg; }
+    .petal:nth-child(5) { --angle: 240deg; }
+    .petal:nth-child(6) { --angle: 300deg; }
+
+    /* ── Label ── */
+    .label {
+      margin-top: clamp(36px, 8vw, 56px);
+      font-size: clamp(15px, 4vw, 18px);
+      font-weight: 400;
+      letter-spacing: 0.6px;
+      color: rgba(255, 255, 255, 0.55);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .label.fade-out {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden settings gear -->
+  <button class="settings-toggle" id="settings-toggle" aria-label="Open breathing settings">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94c0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.04 7.04 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.22l2.39-.96c.5.37 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+    </svg>
+  </button>
+
+  <!-- Settings overlay -->
+  <div class="settings-overlay" id="settings-overlay"></div>
+
+  <!-- Settings panel -->
+  <div class="settings-panel" id="settings-panel">
+    <div class="settings-title">Breathing Timing</div>
+
+    <div class="setting-row">
+      <span class="setting-label">Inhale</span>
+      <div class="setting-control">
+        <input type="number" class="time-input" id="inhale-input" min="0.5" max="100" step="0.5" value="4" inputmode="decimal">
+        <span class="time-unit">sec</span>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <span class="setting-label">Exhale</span>
+      <div class="setting-control">
+        <input type="number" class="time-input" id="exhale-input" min="0.5" max="100" step="0.5" value="4" inputmode="decimal">
+        <span class="time-unit">sec</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Breathing animation -->
+  <div class="scene" id="scene">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="flower" role="img" aria-label="Breathing flower animation">
+      <div class="petal"></div>
+      <div class="petal"></div>
+      <div class="petal"></div>
+      <div class="petal"></div>
+      <div class="petal"></div>
+      <div class="petal"></div>
+    </div>
+  </div>
+
+  <p class="label" id="breathe-label">Inhale&hellip;</p>
+
+  <script>
+    (() => {
+      /* ── DOM refs ── */
+      const scene       = document.getElementById('scene');
+      const label       = document.getElementById('breathe-label');
+      const toggle      = document.getElementById('settings-toggle');
+      const panel       = document.getElementById('settings-panel');
+      const overlay     = document.getElementById('settings-overlay');
+      const inhaleInput = document.getElementById('inhale-input');
+      const exhaleInput = document.getElementById('exhale-input');
+
+      const flower = scene.querySelector('.flower');
+      const glow   = scene.querySelector('.glow');
+      const petals = scene.querySelectorAll('.petal');
+
+      /* ── State ── */
+      let inhaleTime = 4;   // seconds
+      let exhaleTime = 4;
+      let isInhaling = false;
+      let timer = null;
+
+      /* ── Clamp a value between min and max ── */
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      /* ── Read & sanitise an input value ── */
+      function readInput(input) {
+        let v = parseFloat(input.value);
+        if (isNaN(v) || v < 0.5) v = 0.5;
+        if (v > 100) v = 100;
+        // Round to nearest 0.5
+        v = Math.round(v * 2) / 2;
+        input.value = v;
+        return v;
+      }
+
+      /* ── Apply transition duration to all animated elements ── */
+      function setDuration(seconds) {
+        const val = seconds + 's';
+        flower.style.transitionDuration = val;
+        glow.style.transitionDuration   = val;
+        petals.forEach(p => p.style.transitionDuration = val);
+      }
+
+      /* ── Core breathing loop ── */
+      function breathe() {
+        isInhaling = !isInhaling;
+
+        const duration = isInhaling ? inhaleTime : exhaleTime;
+        setDuration(duration);
+
+        // Toggle visual state
+        if (isInhaling) {
+          scene.classList.add('inhale');
+        } else {
+          scene.classList.remove('inhale');
+        }
+
+        // Update label with fade
+        label.classList.add('fade-out');
+        setTimeout(() => {
+          label.textContent = isInhaling ? 'Inhale\u2026' : 'Exhale\u2026';
+          label.classList.remove('fade-out');
+        }, 350);
+
+        // Schedule next phase
+        timer = setTimeout(breathe, duration * 1000);
+      }
+
+      /* ── Start the first inhale after a short pause ── */
+      function start() {
+        clearTimeout(timer);
+        // Reset to exhaled state
+        isInhaling = false;
+        scene.classList.remove('inhale');
+        setDuration(0);  // instant reset
+
+        // Let the browser apply the reset, then start
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            timer = setTimeout(breathe, 300);
+          });
+        });
+      }
+
+      /* ── Settings panel ── */
+      function openPanel() {
+        panel.classList.add('open');
+        overlay.classList.add('open');
+      }
+
+      function closePanel() {
+        panel.classList.remove('open');
+        overlay.classList.remove('open');
+        // Commit final values on close
+        inhaleTime = readInput(inhaleInput);
+        exhaleTime = readInput(exhaleInput);
+      }
+
+      toggle.addEventListener('click', () => {
+        panel.classList.contains('open') ? closePanel() : openPanel();
+      });
+
+      overlay.addEventListener('click', closePanel);
+
+      /* ── Number inputs ── */
+      inhaleInput.addEventListener('change', () => {
+        inhaleTime = readInput(inhaleInput);
+      });
+
+      exhaleInput.addEventListener('change', () => {
+        exhaleTime = readInput(exhaleInput);
+      });
+
+      /* ── Init ── */
+      start();
+    })();
+  </script>
+
+  <script>
+    // Register service worker for offline support
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+
+</body>
+</html>
